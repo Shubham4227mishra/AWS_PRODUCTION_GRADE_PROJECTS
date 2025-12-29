@@ -1,0 +1,50 @@
+# Architecture Notes
+
+## Services Used
+- Amazon S3: Event source and object storage
+- AWS Lambda: Serverless compute for text-to-PDF conversion
+- Amazon SNS: Dead Letter Queue for failure notification
+
+## Why This Architecture
+- Event-driven: No polling or servers required
+- Scales automatically with file uploads
+- Cost-efficient for sporadic workloads
+- Native AWS retry and DLQ support
+
+## Data Flow
+1. User uploads a .txt file to S3 input bucket
+2. S3 triggers Lambda asynchronously
+3. Lambda converts text to PDF
+4. PDF is stored in output S3 bucket
+5. On repeated failure, event is sent to SNS DLQ
+
+## Security Considerations
+- Lambda runs with IAM role
+- Least privilege permissions for S3 and SNS
+- No credentials stored in code
+
+
+# Lambda Async Retry and DLQ Behavior
+
+## Invocation Type
+- Lambda is triggered asynchronously by S3
+
+## Retry Behavior
+- Initial execution attempt
+- One automatic retry after ~1 minute
+- Retry count controlled via async settings
+
+## Failure Handling
+- Unhandled exception causes invocation failure
+- After retries are exhausted, event is sent to DLQ
+
+## Dead Letter Queue
+- SNS topic configured as DLQ
+- SNS sends SMS notification on failure
+- No additional Lambda logs are generated for DLQ delivery
+
+## Observations
+- Same RequestId used across retries
+- INIT errors occur before handler execution
+- DLQ triggers only after retries are exhausted
+
